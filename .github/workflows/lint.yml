@@ -1,0 +1,65 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
+      - name: shellcheck (bash scripts)
+        run: shellcheck -x -S warning mac/setup.sh mac/apps/pip.sh mac/vscode/vscode.sh common/git/bin/git-cherry-pick-pr common/git/bin/git-clear-branches
+      - name: zsh syntax
+        run: |
+          for f in mac/dotfiles/.zshrc mac/dotfiles/modules/*.sh; do
+            echo "zsh -n $f"
+            zsh -n "$f"
+          done
+
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package list drift
+        run: python3 common/scripts/check_package_drift.py --fail-on-overlap
+
+  pester:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Pester tests
+        shell: pwsh
+        run: |
+          $result = Invoke-Pester -Path win/dotfiles/modules/tests -PassThru -Output Detailed
+          if ($result.FailedCount -gt 0) { exit 1 }
+
+  powershell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse and analyze
+        shell: pwsh
+        run: |
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
+            Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+          }
+          $files = Get-ChildItem -Recurse -Include *.ps1, *.psm1 -File
+          $parseErrors = foreach ($file in $files) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
+            $errors | ForEach-Object { "$($file.FullName):$($_.Extent.StartLineNumber) $($_.Message)" }
+          }
+          if ($parseErrors) { $parseErrors; exit 1 }
+
+          # Only Error severity fails the build. Warnings such as PSAvoidUsingWriteHost
+          # are intentional in interactive setup scripts.
+          $findings = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error
+          if ($findings) { $findings | Format-Table -AutoSize | Out-String | Write-Host; exit 1 }

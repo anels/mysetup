@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Switch to the default branch, pull, delete merged local branches, then gc.
+# Inside a git repo it cleans that repo. Elsewhere it cleans every repo found
+# below the current directory.
+# Shared by macOS (zsh) and Windows (PowerShell). Registered as `git clear-branches`
+# by the setup scripts, so both platforms run this one implementation.
+#
+# Usage: git clear-branches
+set -uo pipefail
+
+# Print git repo roots below a directory, one per line.
+# Stops descending at a repo root, and skips hidden folders.
+find_git_repos() {
+    local dir="$1" sub
+    if [[ -e "$dir/.git" ]]; then
+        printf '%s\n' "$dir"
+        return
+    fi
+    for sub in "$dir"/*/; do
+        [[ -d "$sub" ]] || continue
+        find_git_repos "${sub%/}"
+    done
+}
+
+# Clean one repo in the current directory. Fails if the default branch is unknown.
+clear_repo() {
+    local default_branch branch
+    default_branch="$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null)"
+    default_branch="${default_branch#refs/remotes/origin/}"
+
+    if [[ -z "$default_branch" ]]; then
+        echo "Error: Cannot determine default branch. Try: git remote set-head origin --auto" >&2
+        return 1
+    fi
+
+    git checkout "$default_branch" || return 1
+    git pull || return 1
+
+    # Delete local branches already merged into the default branch. Anything else
+    # may hold unpushed work, so it is listed and kept.
+    local -a stale=() kept=()
+    while IFS= read -r branch; do
+        case "$branch" in
+            "" | "$default_branch" | develop | main | master) ;;
+            *) stale+=("$branch") ;;
+        esac
+    done < <(git for-each-ref --merged="$default_branch" --format='%(refname:short)' refs/heads/)
+    while IFS= read -r branch; do
+        case "$branch" in
+            "" | "$default_branch" | develop | main | master) ;;
+            *) kept+=("$branch") ;;
+        esac
+    done < <(git for-each-ref --no-merged="$default_branch" --format='%(refname:short)' refs/heads/)
+
+    if ((${#stale[@]})); then
+        git branch -d "${stale[@]}"
+    fi
+    if ((${#kept[@]})); then
+        echo "Kept ${#kept[@]} unmerged branch(es). Delete by hand with git branch -D:"
+        printf '  %s\n' "${kept[@]}"
+    fi
+
+    # Without --all, reflog expire touches no ref, so the expiry would be a no-op
+    git reflog expire --expire=1.month.ago --all
+    git gc
+}
+
+if git rev-parse --is-inside-work-tree &>/dev/null; then
+    clear_repo
+    exit $?
+fi
+
+repos=()
+while IFS= read -r repo; do
+    repos+=("$repo")
+done < <(find_git_repos "$PWD")
+
+if ((${#repos[@]} == 0)); then
+    echo "No git repo found in $PWD or its subfolders."
+    exit 1
+fi
+
+failed=()
+for repo in "${repos[@]}"; do
+    echo "==> $repo"
+    # Subshell keeps the cd local to this repo
+    if ! (cd "$repo" && clear_repo); then
+        failed+=("$repo")
+    fi
+done
+
+if ((${#failed[@]})); then
+    echo "Failed in ${#failed[@]} of ${#repos[@]} repos:" >&2
+    printf '  %s\n' "${failed[@]}" >&2
+    exit 1
+fi

@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Cherry-pick one commit onto a new branch off <destination_branch> and open a PR.
+# Shared by macOS (zsh) and Windows (PowerShell). Registered as `git cherry-pick-pr`
+# by the setup scripts, so both platforms run this one implementation.
+#
+# Usage: git cherry-pick-pr <commit> <destination_branch>
+set -uo pipefail
+
+die() {
+    echo "Error: $*" >&2
+    exit 1
+}
+
+commit_arg="${1:-}"
+destination_branch="${2:-}"
+
+if [[ -z "$commit_arg" || -z "$destination_branch" ]]; then
+    echo "Usage: git cherry-pick-pr <commit> <destination_branch>"
+    exit 1
+fi
+
+git rev-parse --is-inside-work-tree &>/dev/null || die "not inside a git repository."
+
+# Checkout would carry local changes onto the destination branch
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    die "working tree has uncommitted changes. Commit or stash them first."
+fi
+
+if [[ ${#commit_arg} -lt 4 ]]; then
+    die "commit hash must be at least 4 characters."
+fi
+
+current_branch="$(git rev-parse --abbrev-ref HEAD)"
+echo "You are currently on branch $current_branch"
+
+# Get new commits, so the commit and destination branch are known locally
+git fetch --all
+
+commit="$(git rev-parse --verify --quiet "${commit_arg}^{commit}")" || die "commit $commit_arg not found."
+short_commit="${commit:0:7}"
+commit_message="$(git log --format=%s -n 1 "$commit")"
+
+# Keep only characters that are safe in a branch name
+destination_branch_name="${destination_branch//[^a-zA-Z0-9._]/}"
+new_branch_name="cp/${short_commit}-to-${destination_branch_name}"
+
+pr_title="🍒 $commit_message -> $destination_branch"
+echo "Title: $pr_title"
+
+if ! git checkout "$destination_branch"; then
+    die "failed to checkout branch $destination_branch"
+fi
+
+if ! git pull; then
+    git checkout "$current_branch"
+    die "failed to pull branch $destination_branch"
+fi
+
+if ! git checkout -b "$new_branch_name"; then
+    git checkout "$current_branch"
+    die "failed to create new branch $new_branch_name"
+fi
+
+if ! git cherry-pick -x "$commit"; then
+    # Single quotes in the printed command survive copy and paste for any title.
+    quoted_title="'${pr_title//\'/\'\\\'\'}'"
+    echo "Conflict occurred during cherry-pick. Resolve the conflict and then commit the cherry-pick changes."
+    echo "----------------------------------------------------------------------"
+    echo "    git cherry-pick --continue"
+    echo "----------------------------------------------------------------------"
+    echo "Then, you can push the branch to github and create PR manually by:"
+    echo "----------------------------------------------------------------------"
+    echo "    git push origin $new_branch_name --force-with-lease && gh pr create --base $destination_branch --title $quoted_title --fill"
+    echo "    git checkout $current_branch"
+    echo "----------------------------------------------------------------------"
+    exit 1
+fi
+
+git push origin "$new_branch_name" --force-with-lease || {
+    git checkout "$current_branch"
+    die "failed to push $new_branch_name"
+}
+
+# Non-draft on purpose: cherry-pick PRs are opened ready for review
+gh pr create --base "$destination_branch" --title "$pr_title" --fill
+pr_rc=$?
+
+git checkout "$current_branch"
+exit "$pr_rc"

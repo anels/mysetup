@@ -1,0 +1,67 @@
+### macOS ###
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+### Linux ###
+*~
+.Trash-*
+
+### Windows ###
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+### PowerShell ###
+*.zip
+*.dll
+
+### IDE ###
+.idea/
+.vs/
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+### Python ###
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+### Env / secrets ###
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+### Local overrides ###
+*.local
+
+### Logs ###
+*.log
+
+### Claude / agents ###
+.claude/
+.omc/

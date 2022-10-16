@@ -1,0 +1,68 @@
+# VS Code extensions installed on both macOS and Windows.
+# One extension id per line. Blank lines and lines starting with # are ignored.
+# Platform-only extensions stay in mac/vscode/vscode.sh and win/vscode/vscode.ps1.
+aaron-bond.better-comments
+anthropic.claude-code
+charliermarsh.ruff
+csharpier.csharpier-vscode
+davidanson.vscode-markdownlint
+dongfg.vscode-beancount-formatter
+eamodio.gitlens
+editorconfig.editorconfig
+esbenp.prettier-vscode
+evan-buss.font-switcher
+foxundermoon.shell-format
+github.vscode-pull-request-github
+ibm.output-colorizer
+lencerf.beancount
+mathematic.vscode-pdf
+mechatroner.rainbow-csv
+ms-azuretools.vscode-docker
+ms-python.python
+ms-python.vscode-pylance
+ms-vscode.powershell
+oderwat.indent-rainbow
+pkief.material-icon-theme
+redhat.vscode-xml
+redhat.vscode-yaml
+streetsidesoftware.code-spell-checker
+timonwong.shellcheck
+uctakeoff.vscode-counter
+usernamehw.errorlens
+yzhang.markdown-all-in-one
+zhuangtongfa.material-theme
+
+# Considered and currently disabled - uncomment to install
+# 4ops.terraform
+# antonreshetov.masscode-assistant
+# buster.ndjson-colorizer
+# dominicvonk.vscode-resx-editor
+# hediet.debug-visualizer
+# iceworks-team.iceworks-time-master
+# james-yu.latex-workshop
+# mathematic.vscode-latex
+# ms-azure-devops.azure-pipelines
+# ms-azuretools.vscode-azureresourcegroups
+# ms-azuretools.vscode-azurevirtualmachines
+# ms-kubernetes-tools.vscode-kubernetes-tools
+# ms-vscode-remote.remote-containers
+# ms-vscode-remote.remote-wsl
+# ms-vscode.azure-account
+# swyphcosmo.spellchecker
+# tim-koehler.helm-intellisense
+
+# Uninstalled 2026-12-19 (redundant or unused) - uncomment to install again
+# exiasr.hadolint
+# formulahendry.code-runner
+# github.vscode-github-actions
+# google.gemini-cli-vscode-ide-companion
+# gruntfuggly.todo-tree
+# jeff-hykin.better-dockerfile-syntax
+# mhutchie.git-graph
+# pnp.polacode
+# saekiraku.rainbow-fart
+# sgoley.lookml-syntax-highlighter
+# shakram02.bash-beautify
+# shardulm94.trailing-spaces
+# shd101wyy.markdown-preview-enhanced
+# waderyan.gitblame

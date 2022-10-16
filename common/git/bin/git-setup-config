@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Register the shared git configuration and aliases. Called by both setup scripts
+# so macOS and Windows stay in sync.
+#
+# Usage: git-setup-config <dotfiles-dir> <home-dir> <git-bin-dir>
+#   dotfiles-dir  platform dotfiles folder containing .gitconfig
+#   home-dir      user home, where .gitconfig.local lives
+#   git-bin-dir   this folder, passed by the caller because bash on Windows
+#                 would otherwise report an MSYS path git cannot reuse
+set -uo pipefail
+
+if [[ $# -ne 3 ]]; then
+    echo "Usage: git-setup-config <dotfiles-dir> <home-dir> <git-bin-dir>" >&2
+    exit 1
+fi
+
+dotfiles_dir="${1%/}"
+home_dir="${2%/}"
+git_bin_dir="${3%/}"
+
+add_include() {
+    local path="$1"
+    local normalized="${path//\\//}"
+    local existing
+    # Compare with either separator, so a path stored earlier as C:\x is not added again as C:/x
+    existing="$(git config --global --get-all include.path 2>/dev/null | tr '\\' '/')"
+    if [[ $'\n'"$existing"$'\n' != *$'\n'"$normalized"$'\n'* ]]; then
+        git config --global --add include.path "$path"
+    fi
+}
+
+add_include "$dotfiles_dir/.gitconfig"
+add_include "$home_dir/.gitconfig.local"
+
+# Forward slashes and single quotes keep the path intact when git hands the alias to sh.
+git config --global alias.cherry-pick-pr "!bash '$git_bin_dir/git-cherry-pick-pr'"
+git config --global alias.clear-branches "!bash '$git_bin_dir/git-clear-branches'"

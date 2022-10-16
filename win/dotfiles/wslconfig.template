@@ -1,0 +1,27 @@
+# Template. setup.ps1 copies this to ~\.wslconfig only if that file does not exist,
+# so each machine can tune its own values. Comments must sit on their own line.
+[wsl2]
+# Limits VM memory in WSL 2
+memory=8GB
+
+# Number of virtual processors for the WSL 2 VM
+processors=4
+
+# Swap storage size, default is 25% of available RAM
+swap=16GB
+
+# Swapfile path, default is %USERPROFILE%\AppData\Local\Temp\swap.vhdx
+# The folder must exist.
+swapfile=C:\\temp\\wsl-swap.vhdx
+
+# Turn off default connection to bind WSL 2 localhost to Windows localhost
+# localhostforwarding=true
+
+# Turns on output console showing contents of dmesg when opening a WSL 2 distro for debugging
+debugConsole=false
+
+# Disable page reporting so WSL retains all allocated memory claimed from Windows and releases none back when free
+# pageReporting=false
+
+# Disables nested virtualization
+# nestedVirtualization=false
