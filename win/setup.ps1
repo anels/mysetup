@@ -227,6 +227,23 @@ try {
     # Claude Code global rules, shared between machines. ~\.claude\CLAUDE.md imports it with @shared.md
     New-SoftLink -Source "$PSScriptRoot\..\common\claude\shared.md" -Target "$HOME\.claude\shared.md"
 
+    # Claude Code loads only CLAUDE.md, so the link above does nothing without this import.
+    # WriteAllText writes UTF-8 without a BOM, so line 1 starts with @shared.md exactly.
+    # Errors here only warn. Under ErrorActionPreference Stop, a broken CLAUDE.md symlink would end the whole setup.
+    $claudeMdPath = Join-Path $HOME ".claude\CLAUDE.md"
+    try {
+        if (-not (Test-Path $claudeMdPath)) {
+            [System.IO.File]::WriteAllText($claudeMdPath, "@shared.md`n")
+            Write-Host "Created CLAUDE.md at: $claudeMdPath importing @shared.md" -ForegroundColor Green
+        } elseif (-not (Select-String -LiteralPath $claudeMdPath -Pattern '^@shared\.md\s*$' -Quiet)) {
+            $claudeMdContent = [System.IO.File]::ReadAllText($claudeMdPath)
+            [System.IO.File]::WriteAllText($claudeMdPath, "@shared.md`n`n$claudeMdContent")
+            Write-Host "Added @shared.md import to existing $claudeMdPath. Remove rules there that shared.md now covers." -ForegroundColor Yellow
+        }
+    } catch {
+        Write-Host "Could not add the @shared.md import to ${claudeMdPath}: $_" -ForegroundColor Yellow
+    }
+
     # Create symbolic link for terminal tools cheatsheet (next to profile so $PSScriptRoot resolves it)
     $sourceCheatsheet = Join-Path $PSScriptRoot "terminal-tools-cheatsheet.md"
     if (Test-Path $sourceCheatsheet) {

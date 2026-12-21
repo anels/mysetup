@@ -66,7 +66,7 @@ The setup scripts securely back up your existing files before creating symbolic 
 - **VS Code**: Links `settings.json` and installs the extensions listed in `common/vscode/extensions.txt` plus each platform's own additions.
 - **Terminal**: `settings.json` (Windows Terminal).
 - **Shell Profiles**: Links `Microsoft.PowerShell_profile.ps1` (Windows) and `.zshrc` (macOS).
-- **Claude Code**: Links `common/claude/shared.md` to `~/.claude/shared.md`. The machine-specific `~/.claude/CLAUDE.md` imports it with `@shared.md` and keeps only local notes.
+- **Claude Code**: Links `common/claude/shared.md` to `~/.claude/shared.md`. The machine-specific `~/.claude/CLAUDE.md` imports it with `@shared.md` and keeps only local notes. Setup creates `CLAUDE.md` with that import, or adds the import to the top of an existing one.
 
 ## Local Machine Settings
 

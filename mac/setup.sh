@@ -156,6 +156,20 @@ create_symlink "$SCRIPT_DIR/dotfiles/.zshrc" "$HOME/.zshrc"
 # Claude Code global rules, shared between machines. ~/.claude/CLAUDE.md imports it with @shared.md
 create_symlink "$SCRIPT_DIR/../common/claude/shared.md" "$HOME/.claude/shared.md"
 
+# Claude Code loads only CLAUDE.md, so the link above does nothing without this import
+CLAUDE_MD="$HOME/.claude/CLAUDE.md"
+if [[ -L "$CLAUDE_MD" && ! -e "$CLAUDE_MD" ]]; then
+    warn "$CLAUDE_MD is a broken symlink. Add the @shared.md import by hand."
+elif [[ ! -e "$CLAUDE_MD" ]]; then
+    printf '@shared.md\n' > "$CLAUDE_MD"
+    echo -e "\033[32mCreated CLAUDE.md at: $CLAUDE_MD importing @shared.md\033[0m"
+elif ! grep -qE '^@shared\.md[[:space:]]*$' "$CLAUDE_MD"; then
+    # Rewrite in place rather than mv, so a CLAUDE.md that is itself a symlink stays one
+    claude_md_content="$(cat "$CLAUDE_MD")"
+    printf '@shared.md\n\n%s\n' "$claude_md_content" > "$CLAUDE_MD"
+    warn "Added @shared.md import to existing $CLAUDE_MD. Remove rules there that shared.md now covers."
+fi
+
 # Symlink shell modules
 MODULES_DIR="$HOME/.config/shell/modules"
 mkdir -p "$MODULES_DIR"

@@ -38,7 +38,7 @@ CI (`.github/workflows/lint.yml`) runs shellcheck, `zsh -n`, the drift and path 
 ## Conventions
 
 - Shared by both platforms: `common/vscode/settings.json`, `common/vscode/extensions.txt`, `common/git/.gitconfig`. Per-OS files include or link them and add only platform-specific entries.
-- Claude Code global rules live in `common/claude/shared.md` and are linked to `~/.claude/shared.md` by both setups. `~/.claude/CLAUDE.md` is machine-specific (never tracked) and imports the shared file with `@shared.md`.
+- Claude Code global rules live in `common/claude/shared.md` and are linked to `~/.claude/shared.md` by both setups. `~/.claude/CLAUDE.md` is machine-specific (never tracked) and imports the shared file with `@shared.md`. Setup adds that import when it is missing, because the link alone is never loaded.
 - Python is declared only as 3.14 (`python314` on Scoop, `python@3.14` on Homebrew), and both setups run `uv python install 3.14 --default`. Do not reintroduce older Python versions.
 - Mac modules `mac/dotfiles/modules/*.sh` use snake_case. They load only when `LOAD_GIT_TOOLS` or `LOAD_UTILITY_TOOLS` is `true` in `~/.zshrc.local`. Windows modules are `win/dotfiles/modules/*.psm1`, enabled by `$importModules` in `~/profile.local.ps1`.
 - Packages come from Homebrew (`mac/Brewfile`) on mac and Scoop (`win/apps/scoop.ps1`) plus WinGet (`win/apps/winget.ps1`) on Windows. Scoop holds portable CLI tools; WinGet holds GUI or service-based apps whose installers integrate with Windows. `uwp.ps1` and `disable-services.ps1` in `win/apps/` are manual only.
