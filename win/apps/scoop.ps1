@@ -59,6 +59,7 @@ $CliTools = $(
   "ripgrep"       # grep replacement (rg)
   "scoop-search"  # faster scoop search
   "sd"            # sed replacement
+  "shellcheck"    # shell script linter (CI runs it too)
   "tldr"          # man replacement
   "typst"         # typesetting compiler
   "universal-ctags"

@@ -11,12 +11,13 @@ permissions:
 jobs:
   shell:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install zsh
         run: sudo apt-get update && sudo apt-get install -y zsh
       - name: shellcheck (bash scripts)
-        run: shellcheck -x -S warning mac/setup.sh mac/apps/pip.sh mac/vscode/vscode.sh common/git/bin/git-cherry-pick-pr common/git/bin/git-clear-branches
+        run: shellcheck -x -S warning mac/setup.sh mac/apps/*.sh mac/vscode/*.sh common/git/bin/*
       - name: zsh syntax
         run: |
           for f in mac/dotfiles/.zshrc mac/dotfiles/modules/*.sh; do
@@ -26,15 +27,47 @@ jobs:
 
   drift:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Drift check tests
+        run: python3 -m unittest discover -s common/scripts
       - name: Package list drift
         run: python3 common/scripts/check_package_drift.py --fail-on-overlap
+      - name: Referenced paths exist
+        run: python3 common/scripts/check_repo_paths.py
+
+  # Runs the real mac/setup.sh on macOS, so BSD tools and the system bash 3.2 are exercised.
+  # Installs are skipped. A no-op `code` makes the VS Code branch run without VS Code.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Put a no-op code command on PATH
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\nexit 0\n' > "$RUNNER_TEMP/bin/code"
+          chmod +x "$RUNNER_TEMP/bin/code"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Run mac/setup.sh without installs
+        run: SETUP_SKIP_INSTALLS=1 /bin/bash mac/setup.sh
+      - name: Check links, git config and the skip flag
+        # -ef is true only when both paths reach the same file, so a link to the wrong target fails.
+        run: |
+          [ "$HOME/Library/Application Support/Code/User/settings.json" -ef "$GITHUB_WORKSPACE/common/vscode/settings.json" ]
+          [ "$HOME/.zshrc" -ef "$GITHUB_WORKSPACE/mac/dotfiles/.zshrc" ]
+          [ "$HOME/.claude/shared.md" -ef "$GITHUB_WORKSPACE/common/claude/shared.md" ]
+          git config --global --get alias.cherry-pick-pr
+          git config --global --get alias.clear-branches
+          git config --global --get-all include.path | grep -q 'mac/dotfiles/.gitconfig'
+          grep -q 'skipping brew bundle' mac/log/setup_*.log
 
   pester:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run Pester tests
         shell: pwsh
         run: |
@@ -43,14 +76,19 @@ jobs:
 
   powershell:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Parse and analyze
         shell: pwsh
         run: |
-          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
-            Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+          # Pinned so a new analyzer release cannot turn the build red on its own.
+          $analyzerVersion = [version]'1.25.0'
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer | Where-Object Version -eq $analyzerVersion)) {
+            Install-Module -Name PSScriptAnalyzer -RequiredVersion $analyzerVersion -Force -Scope CurrentUser
           }
+          Import-Module PSScriptAnalyzer -RequiredVersion $analyzerVersion
+
           $files = Get-ChildItem -Recurse -Include *.ps1, *.psm1 -File
           $parseErrors = foreach ($file in $files) {
             $errors = $null

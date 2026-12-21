@@ -14,6 +14,10 @@ trim_trailing_whitespace = true
 [*.{yml,yaml}]
 indent_size = 2
 
+# Windows PowerShell 5.1 reads a BOM-less file as ANSI, so keep the BOM.
+[*.{ps1,psm1}]
+charset = utf-8-bom
+
 # Batch files need CRLF; everything else uses the global lf above.
 [*.{cmd,bat}]
 end_of_line = crlf

@@ -95,17 +95,26 @@ fi
 # Disable Homebrew analytics
 brew analytics off
 
-# Install applications
-info "Installing Applications from Homebrew..."
-# One failed cask must not stop the dotfile symlinks below
-brew bundle --file="$SCRIPT_DIR/Brewfile" || warn "Some Brewfile items failed to install. Continuing. Re-run: brew bundle --file=$SCRIPT_DIR/Brewfile"
+# SETUP_SKIP_INSTALLS=1 skips brew bundle, pipx and uv. CI uses it to test the linking steps.
+# It does not skip the Homebrew bootstrap above or the VS Code extensions below.
+if [[ "${SETUP_SKIP_INSTALLS:-}" == "1" ]]; then
+    warn "SETUP_SKIP_INSTALLS=1: skipping brew bundle, pipx and uv installs."
+else
+    # Any other value would silently run the full install, so say so
+    [[ -z "${SETUP_SKIP_INSTALLS:-}" ]] || warn "SETUP_SKIP_INSTALLS=$SETUP_SKIP_INSTALLS is ignored. Set it to 1 to skip installs."
 
-source "$SCRIPT_DIR/apps/pip.sh"
+    # Install applications
+    info "Installing Applications from Homebrew..."
+    # One failed cask must not stop the dotfile symlinks below
+    brew bundle --file="$SCRIPT_DIR/Brewfile" || warn "Some Brewfile items failed to install. Continuing. Re-run: brew bundle --file=$SCRIPT_DIR/Brewfile"
 
-# One Python for every uv project: install 3.14 and make it the global default
-if command_exists uv; then
-    uv python install 3.14 --default || warn "Could not install Python 3.14 through uv"
-    uv python pin --global 3.14 || warn "Could not set the global Python pin to 3.14"
+    source "$SCRIPT_DIR/apps/pip.sh"
+
+    # One Python for every uv project: install 3.14 and make it the global default
+    if command_exists uv; then
+        uv python install 3.14 --default || warn "Could not install Python 3.14 through uv"
+        uv python pin --global 3.14 || warn "Could not set the global Python pin to 3.14"
+    fi
 fi
 
 # Setup VS Code if installed
@@ -113,8 +122,10 @@ if command_exists code; then
     info "Setting up VS Code..."
     source "$SCRIPT_DIR/vscode/vscode.sh"
 
-    # VS Code has no include directive, so the script merges shared and machine settings into a real file
-    python3 "$SCRIPT_DIR/../common/vscode/merge_settings.py" || warn "VS Code settings were not generated. Re-run: python3 common/vscode/merge_settings.py"
+    # VS Code has no include directive, so the shared settings file is linked directly
+    # A failed link must not stop the git, .zshrc and module steps below
+    create_symlink "$SCRIPT_DIR/../common/vscode/settings.json" "$HOME/Library/Application Support/Code/User/settings.json" \
+        || warn "VS Code settings were not linked. Re-run after fixing the error above."
 else
     warn "VS Code 'code' command not found. Install VS Code manually, then re-run to link settings and extensions."
 fi

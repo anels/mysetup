@@ -85,7 +85,12 @@ These files are generated from templates on first run and allow you to toggle mo
   ```bash
   python3 common/scripts/check_package_drift.py
   ```
-- CI (`.github/workflows/lint.yml`) runs shellcheck, `zsh -n`, the drift check, Pester on `windows-latest`, and a PowerShell parse plus PSScriptAnalyzer pass.
+- `common/scripts/check_repo_paths.py` fails when a setup script references a repo path that does not exist. Unit tests for both checks run with:
+  ```bash
+  python3 -m unittest discover -s common/scripts
+  python3 common/scripts/check_repo_paths.py
+  ```
+- CI (`.github/workflows/lint.yml`) runs shellcheck, `zsh -n`, the unit tests, the drift and path checks, Pester on `windows-latest`, and a PowerShell parse plus PSScriptAnalyzer pass. A `macos-latest` job also runs `mac/setup.sh` with `SETUP_SKIP_INSTALLS=1` and a no-op `code`, then checks the links and git config.
 
 ## License
 

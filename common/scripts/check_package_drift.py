@@ -19,6 +19,8 @@ Exit codes:
     0  report printed (drift alone is not an error)
     1  a package is listed in both Scoop and WinGet, and --fail-on-overlap
        was given
+    2  a source above parsed to no packages (a renamed variable or a changed
+       block style), so the report cannot be trusted
 
 Usage:
     python3 common/scripts/check_package_drift.py [--fail-on-overlap]
@@ -117,6 +119,24 @@ def main(argv=None):
 
     pip_mac = parse_array(read("mac/apps/pip.sh"), "PIPX_PACKAGES")
     pip_win = parse_array(read("win/apps/pip.ps1"), "$Packages")
+
+    # A renamed variable or a changed block style parses to nothing. Fail instead of
+    # reporting an empty list as "no overlap".
+    empty = [
+        label
+        for label, items in (
+            ("mac/Brewfile formulae", formulae),
+            ("win/apps/scoop.ps1 packages", scoop),
+            ("win/apps/winget.ps1 $WingetApps", winget),
+            ("win/setup.ps1 bootstrap tools", bootstrap),
+            ("mac/apps/pip.sh PIPX_PACKAGES", pip_mac),
+            ("win/apps/pip.ps1 $Packages", pip_win),
+        )
+        if not items
+    ]
+    if empty:
+        print("error: parsed no packages from: " + ", ".join(empty), file=sys.stderr)
+        return 2
 
     print(f"macOS: {len(formulae)} formulae, {len(casks)} casks (casks not compared), {len(pip_mac)} pipx packages")
     print(f"Windows: {len(scoop)} scoop, {len(winget)} winget, {len(bootstrap)} bootstrap, {len(pip_win)} pip packages")

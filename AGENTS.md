@@ -8,16 +8,19 @@ The repo is public. Never commit tokens, real names, company or project details.
 
 ```bash
 cd mac && ./setup.sh                                     # full macOS setup, idempotent
+SETUP_SKIP_INSTALLS=1 ./setup.sh                         # skips brew bundle, pipx and uv (CI uses this); Homebrew and VS Code extensions still install
 brew bundle --file=mac/Brewfile                          # apps and fonts only
 zsh -n mac/dotfiles/.zshrc mac/dotfiles/modules/*.sh     # zsh syntax check
-shellcheck -x -S warning mac/setup.sh mac/apps/pip.sh mac/vscode/vscode.sh
+shellcheck -x -S warning mac/setup.sh mac/apps/*.sh mac/vscode/*.sh common/git/bin/*
+python3 -m unittest discover -s common/scripts           # tests for the CI check scripts
+python3 common/scripts/check_repo_paths.py               # every path a setup script references exists
 ```
 
 ```powershell
 powershell -ExecutionPolicy bypass win\setup.ps1         # run as NON-admin
 ```
 
-CI (`.github/workflows/lint.yml`) runs shellcheck, `zsh -n`, a PowerShell parse check and PSScriptAnalyzer (Error severity only). On a Mac, `pwsh` can run the same parse check with `[System.Management.Automation.Language.Parser]::ParseFile(...)`. Windows setup behavior cannot be run on macOS.
+CI (`.github/workflows/lint.yml`) runs shellcheck, `zsh -n`, the drift and path checks, Pester, a PowerShell parse check and PSScriptAnalyzer (Error severity only), plus a macOS job that runs `mac/setup.sh` with `SETUP_SKIP_INSTALLS=1` and a no-op `code`. On a Mac, `pwsh` can run the same parse check with `[System.Management.Automation.Language.Parser]::ParseFile(...)`. Windows setup behavior cannot be run on macOS.
 
 ## Gotchas
 
@@ -25,7 +28,7 @@ CI (`.github/workflows/lint.yml`) runs shellcheck, `zsh -n`, a PowerShell parse 
 - Machine-specific values and secrets go in `~/.zshrc.local` (mac) or `~/profile.local.ps1` (win). Setup creates them from `*.template` once. They are never tracked.
 - VS Code `settings.json` is a symlink to `common/vscode/settings.json`. Edits made in the VS Code UI therefore land in the tracked file, so review `git diff` after changing settings there.
 - In `.zshrc`, `zsh-syntax-highlighting` must be sourced last, and `fpath` changes must come before `compinit`.
-- Windows PowerShell 5.1 reads BOM-less UTF-8 `.ps1` and `.psm1` files as ANSI. Do not put emoji or other non-ASCII literals in them. Build them from code points, for example `[char]::ConvertFromUtf32(0x1F352)`. Other scripts are plain UTF-8.
+- A `.ps1` or `.psm1` file with non-ASCII text needs a UTF-8 BOM. Windows PowerShell 5.1 reads a BOM-less file as ANSI, so that text turns into mojibake. Today only `PackageManager.psm1` and `UtilityTools.psm1` qualify. Measured on `PackageManager.psm1`: without the BOM the module still imports and only the `Get-Help` text is garbled. `.editorconfig` sets `utf-8-bom` for every `.ps1` and `.psm1`, so an editor may add a harmless BOM to an ASCII-only file on save. When a tool cannot add the BOM, build emoji from code points, for example `[char]::ConvertFromUtf32(0x1F352)`. Other scripts are plain UTF-8.
 - `setup.ps1` refuses admin and uses `gsudo` for elevation. `New-SoftLink` skips `gsudo` when Developer Mode is on. VS Code is Scoop portable, so its settings live at `$HOME\scoop\apps\vscode\current\data\user-data\User\settings.json`.
 - `.wslconfig` is copied once from the template, not linked, because the limits are per machine.
 - `mac/setup.sh` runs with `set -euo pipefail`. A failed `brew bundle` only warns, so the symlink steps still run. Keep it that way.
