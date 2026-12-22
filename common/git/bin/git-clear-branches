@@ -22,9 +22,110 @@ find_git_repos() {
     done
 }
 
+lower() {
+    printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
+# Print owner/repo for an https github.com origin, else nothing. The configured URL decides
+# the repo. The rewritten URL (url.insteadOf) only rules out ssh, which ignores a token.
+github_repo_of() {
+    local url
+    url="$(git -C "$1" config --get remote.origin.url 2>/dev/null)" || return 0
+    case "$url" in
+        https://github.com/*/*) ;;
+        *) return 0 ;;
+    esac
+    case "$(git -C "$1" remote get-url origin 2>/dev/null)" in
+        git@*|ssh://*) return 0 ;;
+    esac
+    url="${url#https://github.com/}"
+    url="${url%/}"
+    printf '%s\n' "${url%.git}"
+}
+
+# Logged-in gh accounts for github.com, one per line, read once per run.
+# Empty when gh is missing or not logged in.
+GH_ACCOUNTS=""
+GH_ACCOUNTS_LOADED=""
+load_gh_accounts() {
+    [[ -n "$GH_ACCOUNTS_LOADED" ]] && return 0
+    GH_ACCOUNTS_LOADED=1
+    command -v gh &>/dev/null || return 0
+    GH_ACCOUNTS="$(gh auth status --hostname github.com --json hosts --jq '.hosts["github.com"][].login' 2>/dev/null)" || GH_ACCOUNTS=""
+}
+
+# True when the account's token can read owner/repo. An account without a token is
+# skipped, because gh would quietly fall back to the active account's token.
+account_can_read() {
+    local token
+    token="$(gh auth token --user "$1" 2>/dev/null)" || return 1
+    [[ -n "$token" ]] || return 1
+    GH_TOKEN="$token" gh api "repos/$2" --silent &>/dev/null
+}
+
+# Set GH_ACCOUNT to the gh account that should pull owner/repo, or to empty for a plain pull.
+# The owner's own account wins. Otherwise every repo is probed, because access is granted per
+# repo, but the account that last worked for the same owner is tried first.
+# Runs in the main shell, not the per-repo subshell, so the hints survive across repos.
+GH_ACCOUNT=""
+GH_OWNER_HINTS=" "
+pick_gh_account() {
+    local slug="$1" owner account hint="" rest
+    GH_ACCOUNT=""
+    [[ -n "$slug" ]] || return 0
+    load_gh_accounts
+    # With one account there is nothing to choose
+    [[ "$(printf '%s\n' "$GH_ACCOUNTS" | grep -c .)" -ge 2 ]] || return 0
+
+    owner="$(lower "${slug%%/*}")"
+    while IFS= read -r account; do
+        if [[ -n "$account" && "$(lower "$account")" == "$owner" ]]; then
+            GH_ACCOUNT="$account"
+            return 0
+        fi
+    done <<< "$GH_ACCOUNTS"
+
+    case "$GH_OWNER_HINTS" in
+        *" $owner="*)
+            rest="${GH_OWNER_HINTS#* "$owner"=}"
+            hint="${rest%% *}"
+            ;;
+    esac
+    if [[ -n "$hint" ]] && account_can_read "$hint" "$slug"; then
+        GH_ACCOUNT="$hint"
+        return 0
+    fi
+    while IFS= read -r account; do
+        [[ -n "$account" && "$account" != "$hint" ]] || continue
+        if account_can_read "$account" "$slug"; then
+            GH_ACCOUNT="$account"
+            GH_OWNER_HINTS+="$owner=$account "
+            return 0
+        fi
+    done <<< "$GH_ACCOUNTS"
+}
+
+# Pull with the given gh account's token for this one command, so gh's active account
+# never changes. Without an account, or without a token, it is a plain git pull.
+pull_with_account() {
+    local account="$1" token=""
+    if [[ -n "$account" ]]; then
+        token="$(gh auth token --user "$account" 2>/dev/null)" || token=""
+    fi
+    if [[ -n "$token" ]]; then
+        echo "Pulling with GitHub account: $account"
+        # Scoped to github.com, so submodules on other hosts keep the user's own helper
+        GH_TOKEN="$token" git -c credential.https://github.com.helper= \
+            -c 'credential.https://github.com.helper=!gh auth git-credential' pull
+    else
+        git pull
+    fi
+}
+
 # Clean one repo in the current directory. Fails if the default branch is unknown.
+# The optional argument is the gh account to pull with.
 clear_repo() {
-    local default_branch branch
+    local account="${1:-}" default_branch branch
     default_branch="$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null)"
     default_branch="${default_branch#refs/remotes/origin/}"
 
@@ -34,7 +135,7 @@ clear_repo() {
     fi
 
     git checkout "$default_branch" || return 1
-    git pull || return 1
+    pull_with_account "$account" || return 1
 
     # Delete local branches already merged into the default branch. Anything else
     # may hold unpushed work, so it is listed and kept.
@@ -66,7 +167,8 @@ clear_repo() {
 }
 
 if git rev-parse --is-inside-work-tree &>/dev/null; then
-    clear_repo
+    pick_gh_account "$(github_repo_of .)"
+    clear_repo "$GH_ACCOUNT"
     exit $?
 fi
 
@@ -82,9 +184,10 @@ fi
 
 failed=()
 for repo in "${repos[@]}"; do
+    pick_gh_account "$(github_repo_of "$repo")"
     echo "==> $repo"
     # Subshell keeps the cd local to this repo
-    if ! (cd "$repo" && clear_repo); then
+    if ! (cd "$repo" && clear_repo "$GH_ACCOUNT"); then
         failed+=("$repo")
     fi
 done
