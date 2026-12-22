@@ -1,0 +1,6 @@
+# Python CLI tools, installed with `uv tool install` on macOS and Windows.
+# One tool per line. Words after the name are passed to `uv tool install`.
+fava --with beanquery --with beangulp   # beancount plugins must live in fava's own environment
+git-fame
+git-playback   # https://github.com/jianli/git-playback
+toolong        # long log file viewer TUI (tl)

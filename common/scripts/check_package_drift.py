@@ -7,8 +7,6 @@ Reads only the declarative sources:
     win/apps/scoop.ps1      $CliTools, $ShellTools, $DesktopApps, $DevRuntimes, ...
     win/apps/winget.ps1     $WingetApps
     win/setup.ps1           bootstrap tools installed before Scoop runs
-    mac/apps/pip.sh         pipx packages
-    win/apps/pip.ps1        pip packages
 
 It prints the tools both platforms share, the tools found on one platform
 only, and any package listed in both Scoop and WinGet. Formulae, casks and
@@ -81,14 +79,6 @@ def parse_bootstrap(text):
     return re.findall(r"'([^']+)'", match.group(1))
 
 
-def parse_array(text, name):
-    """Items of a bash array (`NAME=( "a" "b" )`) or a PowerShell `$Name = $(` block."""
-    bash = re.search(rf"^{re.escape(name)}=\((.*?)^\)", text, re.MULTILINE | re.DOTALL)
-    if bash:
-        return re.findall(r'"([^"]+)"', bash.group(1))
-    return parse_sections(text).get(name.lstrip("$"), [])
-
-
 def canonical(name):
     name = name.lower()
     return ALIASES.get(name, name)
@@ -117,9 +107,6 @@ def main(argv=None):
     bootstrap = parse_bootstrap(read("win/setup.ps1"))
     windows = scoop + winget + bootstrap
 
-    pip_mac = parse_array(read("mac/apps/pip.sh"), "PIPX_PACKAGES")
-    pip_win = parse_array(read("win/apps/pip.ps1"), "$Packages")
-
     # A renamed variable or a changed block style parses to nothing. Fail instead of
     # reporting an empty list as "no overlap".
     empty = [
@@ -129,8 +116,6 @@ def main(argv=None):
             ("win/apps/scoop.ps1 packages", scoop),
             ("win/apps/winget.ps1 $WingetApps", winget),
             ("win/setup.ps1 bootstrap tools", bootstrap),
-            ("mac/apps/pip.sh PIPX_PACKAGES", pip_mac),
-            ("win/apps/pip.ps1 $Packages", pip_win),
         )
         if not items
     ]
@@ -138,8 +123,8 @@ def main(argv=None):
         print("error: parsed no packages from: " + ", ".join(empty), file=sys.stderr)
         return 2
 
-    print(f"macOS: {len(formulae)} formulae, {len(casks)} casks (casks not compared), {len(pip_mac)} pipx packages")
-    print(f"Windows: {len(scoop)} scoop, {len(winget)} winget, {len(bootstrap)} bootstrap, {len(pip_win)} pip packages")
+    print(f"macOS: {len(formulae)} formulae, {len(casks)} casks (casks not compared)")
+    print(f"Windows: {len(scoop)} scoop, {len(winget)} winget, {len(bootstrap)} bootstrap")
 
     brew_names = {name.lower() for name in formulae}
     win_names = {name.lower() for name in windows}
@@ -163,11 +148,6 @@ def main(argv=None):
 
     overlap = {name.lower() for name in scoop} & {name.lower() for name in winget}
     print_group("listed in both Scoop and WinGet (should be empty)", overlap)
-
-    pip_shared = {name.lower() for name in pip_mac} & {name.lower() for name in pip_win}
-    print_group("pip packages on both platforms", pip_shared)
-    print_group("pip macOS only", {name.lower() for name in pip_mac} - pip_shared)
-    print_group("pip Windows only", {name.lower() for name in pip_win} - pip_shared)
 
     if overlap and args.fail_on_overlap:
         print("\nerror: the same package is listed in Scoop and WinGet", file=sys.stderr)

@@ -178,22 +178,22 @@ $Fonts = $(
   # "VictorMono-NF"
 )
 
-Install-Packages -PackageManager 'scoop' -Packages $GlobalApps -GlobalInstall -Label "Global Dependencies"
+$InstallSummaries += Install-Packages -PackageManager 'scoop' -Packages $GlobalApps -GlobalInstall -Label "Global Dependencies"
 
 # nerd-fonts
 # Currently, on Windows 11 Version 22H2 (OS Build 22621) or later,
 # Font installation only works when installing font for all users.
-Install-Packages -PackageManager 'scoop' -Packages $Fonts -GlobalInstall -Label "Nerd Fonts"
+$InstallSummaries += Install-Packages -PackageManager 'scoop' -Packages $Fonts -GlobalInstall -Label "Nerd Fonts"
 
-Install-Packages -PackageManager 'scoop' -Packages $CliTools -Label "CLI Tools"
-Install-Packages -PackageManager 'scoop' -Packages $ShellTools -Label "Shell & PowerShell"
-Install-Packages -PackageManager 'scoop' -Packages $DesktopApps -Label "Desktop Apps"
-Install-Packages -PackageManager 'scoop' -Packages $DevRuntimes -Label "Dev Runtimes"
+$InstallSummaries += Install-Packages -PackageManager 'scoop' -Packages $CliTools -Label "CLI Tools"
+$InstallSummaries += Install-Packages -PackageManager 'scoop' -Packages $ShellTools -Label "Shell & PowerShell"
+$InstallSummaries += Install-Packages -PackageManager 'scoop' -Packages $DesktopApps -Label "Desktop Apps"
+$InstallSummaries += Install-Packages -PackageManager 'scoop' -Packages $DevRuntimes -Label "Dev Runtimes"
 
 # Dev Tools - optional, prompt user
 $installDevTools = Read-Host "`nInstall Dev Tools (K8s, Terraform, DB tools, etc.)? [y/N]"
 if ($installDevTools -eq 'y' -or $installDevTools -eq 'Y') {
-  Install-Packages -PackageManager 'scoop' -Packages $DevTools -Label "Dev Tools"
+  $InstallSummaries += Install-Packages -PackageManager 'scoop' -Packages $DevTools -Label "Dev Tools"
 }
 else {
   Write-Host "Skipping Dev Tools." -ForegroundColor Yellow

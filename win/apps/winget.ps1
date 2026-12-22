@@ -30,4 +30,4 @@ $WingetApps = @(
   "voidtools.Everything"
 )
 
-Install-Packages -PackageManager 'winget' -Packages $WingetApps -Label "WinGet Apps"
+$InstallSummaries += Install-Packages -PackageManager 'winget' -Packages $WingetApps -Label "WinGet Apps"

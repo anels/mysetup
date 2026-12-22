@@ -25,4 +25,4 @@ else {
     Write-Host -ForegroundColor Red "Shared extension list not found: $sharedExtensionsFile"
 }
 
-Install-Packages -PackageManager 'vscode' -Packages $Extensions
+$InstallSummaries += Install-Packages -PackageManager 'vscode' -Packages $Extensions

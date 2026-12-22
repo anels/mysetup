@@ -222,14 +222,6 @@ if ($script:hasLocalProfile) {
 else {
     Write-Warning "profile.local.ps1 not found. Module imports may be unavailable."
     Write-Warning "Create this file in your home directory to customize module imports."
-
-    # Fallback modules path if no local profile
-    if (-not (Test-Path Variable:\modulesPath)) {
-        # Dynamically determine path based on script location
-        $scriptPath = Split-Path -Parent $MyInvocation.MyCommand.Definition
-        $modulesPath = Join-Path $scriptPath "modules"
-        Write-Verbose "Using fallback modules path: $modulesPath"
-    }
 }
 
 Write-Verbose "Custom modules path: $modulesPath"

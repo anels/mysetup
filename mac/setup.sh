@@ -95,10 +95,10 @@ fi
 # Disable Homebrew analytics
 brew analytics off
 
-# SETUP_SKIP_INSTALLS=1 skips brew bundle, pipx and uv. CI uses it to test the linking steps.
+# SETUP_SKIP_INSTALLS=1 skips brew bundle, uv tools and Python. CI uses it to test the linking steps.
 # It does not skip the Homebrew bootstrap above or the VS Code extensions below.
 if [[ "${SETUP_SKIP_INSTALLS:-}" == "1" ]]; then
-    warn "SETUP_SKIP_INSTALLS=1: skipping brew bundle, pipx and uv installs."
+    warn "SETUP_SKIP_INSTALLS=1: skipping brew bundle, uv tools and Python installs."
 else
     # Any other value would silently run the full install, so say so
     [[ -z "${SETUP_SKIP_INSTALLS:-}" ]] || warn "SETUP_SKIP_INSTALLS=$SETUP_SKIP_INSTALLS is ignored. Set it to 1 to skip installs."
@@ -108,13 +108,14 @@ else
     # One failed cask must not stop the dotfile symlinks below
     brew bundle --file="$SCRIPT_DIR/Brewfile" || warn "Some Brewfile items failed to install. Continuing. Re-run: brew bundle --file=$SCRIPT_DIR/Brewfile"
 
-    source "$SCRIPT_DIR/apps/pip.sh"
-
     # One Python for every uv project: install 3.14 and make it the global default
     if command_exists uv; then
         uv python install 3.14 --default || warn "Could not install Python 3.14 through uv"
         uv python pin --global 3.14 || warn "Could not set the global Python pin to 3.14"
     fi
+
+    # Python CLI tools, after the Python they run on
+    source "$SCRIPT_DIR/apps/uv-tools.sh"
 fi
 
 # Setup VS Code if installed

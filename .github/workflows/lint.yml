@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install zsh
         run: sudo apt-get update && sudo apt-get install -y zsh
       - name: shellcheck (bash scripts)
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Drift check tests
         run: python3 -m unittest discover -s common/scripts
       - name: Package list drift
@@ -43,7 +43,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Put a no-op code command on PATH
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
@@ -60,25 +60,75 @@ jobs:
           [ "$HOME/.claude/shared.md" -ef "$GITHUB_WORKSPACE/common/claude/shared.md" ]
           git config --global --get alias.cherry-pick-pr
           git config --global --get alias.clear-branches
-          git config --global --get-all include.path | grep -q 'mac/dotfiles/.gitconfig'
+          grep -q 'mac/dotfiles/.gitconfig' <<< "$(git config --global --get-all include.path)"
           grep -q 'skipping brew bundle' mac/log/setup_*.log
 
   pester:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run Pester tests
         shell: pwsh
         run: |
           $result = Invoke-Pester -Path win/dotfiles/modules/tests -PassThru -Output Detailed
           if ($result.FailedCount -gt 0) { exit 1 }
 
+  # Runs the real win/setup.ps1 in Windows PowerShell 5.1, the shell it is written for.
+  # Installs are skipped, which also lets it run elevated, as the runner always is.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Put Git Bash first on PATH
+        # git-setup-config needs Git's bash, not the WSL launcher in System32
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_PATH -Value "$env:ProgramFiles\Git\bin"
+      - name: Put a no-op code command on PATH
+        # Same as the macOS job: the VS Code branch runs without installing extensions
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:RUNNER_TEMP 'bin'
+          New-Item -ItemType Directory -Force -Path $bin | Out-Null
+          Set-Content -Path (Join-Path $bin 'code.cmd') -Value '@exit /b 0' -Encoding ascii
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+      - name: Run win/setup.ps1 without installs
+        shell: powershell
+        env:
+          SETUP_SKIP_INSTALLS: '1'
+        run: .\win\setup.ps1
+      - name: Check links, git config and the skip flag
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Resolve-Path on both sides, so a target written with ..\ still matches
+          function Assert-Link([string]$Link, [string]$Source) {
+            $item = Get-Item -LiteralPath $Link -Force
+            $target = @($item.Target)[0]
+            if ($item.LinkType -ne 'SymbolicLink' -or (Resolve-Path -LiteralPath $target).Path -ne (Resolve-Path -LiteralPath $Source).Path) {
+              throw "$Link does not link to $Source (LinkType=$($item.LinkType), Target=$target)"
+            }
+          }
+          Assert-Link $PROFILE 'win\dotfiles\Microsoft.PowerShell_profile.ps1'
+          Assert-Link (pwsh -NoProfile -Command '$PROFILE') 'win\dotfiles\Microsoft.PowerShell_profile.ps1'
+          Assert-Link "$HOME\scoop\apps\vscode\current\data\user-data\User\settings.json" 'common\vscode\settings.json'
+          Assert-Link "$HOME\.claude\shared.md" 'common\claude\shared.md'
+          Assert-Link "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json" 'win\windows-terminal\settings.json'
+          if (-not (Select-String -LiteralPath "$HOME\.claude\CLAUDE.md" -Pattern '^@shared\.md\s*$' -Quiet)) { throw 'CLAUDE.md lacks the @shared.md import' }
+          if (-not (Test-Path -LiteralPath "$HOME\profile.local.ps1")) { throw 'profile.local.ps1 was not created' }
+          foreach ($alias in 'cherry-pick-pr', 'clear-branches') {
+            git config --global --get "alias.$alias"
+            if ($LASTEXITCODE -ne 0) { throw "git alias $alias is missing" }
+          }
+          if (-not (git config --global --get-all include.path | Select-String -SimpleMatch 'win/dotfiles/.gitconfig')) { throw 'include.path for win/dotfiles/.gitconfig is missing' }
+          if (-not (Select-String -Path win\log\setup_*.log -SimpleMatch 'skipping Scoop' -Quiet)) { throw 'SETUP_SKIP_INSTALLS was not honored' }
+
   powershell:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Parse and analyze
         shell: pwsh
         run: |

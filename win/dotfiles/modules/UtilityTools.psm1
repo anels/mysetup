@@ -56,10 +56,25 @@ function Update-All {
     scoop cache rm *
     # Write-Host "`nUpdate choco apps..." -ForegroundColor Green
     # cup all -y
-    # Write-Host "`nUpdate pip packages..." -ForegroundColor Green
-    # (pip list -lo --format json | ConvertFrom-Json).Name | % { pip install -qU $_ }
     Write-Host "`nUpdate tldr..." -ForegroundColor Green
     tldr -u
+  }
+
+  # uv tools and VS Code extensions are per user, so they update unelevated
+  if (Get-Command uv -ErrorAction SilentlyContinue) {
+    Write-Host "`nUpdate uv tools..." -ForegroundColor Green
+    uv tool upgrade --all
+  }
+  if (Get-Command code -ErrorAction SilentlyContinue) {
+    Write-Host "`nUpdate VS Code extensions..." -ForegroundColor Green
+    code --update-extensions
+  }
+
+  # Last, because upgrading Windows Terminal can close the session running this.
+  # Every app WinGet knows is upgraded, and machine-wide installers ask for UAC themselves.
+  if (Get-Command winget -ErrorAction SilentlyContinue) {
+    Write-Host "`nUpdate WinGet apps..." -ForegroundColor Green
+    winget upgrade --all --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
   }
 }
 

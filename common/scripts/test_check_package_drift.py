@@ -26,8 +26,6 @@ def write_repo(root, winget=GOOD_WINGET, scoop='$CliTools = $(\n  "git"\n)\n', *
         "win/apps/scoop.ps1": scoop,
         "win/apps/winget.ps1": winget,
         "win/setup.ps1": "foreach ($tool in @('aria2', 'gsudo')) { }\n",
-        "mac/apps/pip.sh": 'PIPX_PACKAGES=(\n    "git-fame"\n)\n',
-        "win/apps/pip.ps1": '$Packages = @(\n  "wheel"\n)\n',
     }
     for name in list(files):
         key = name.replace("/", "_").replace(".", "_")
@@ -57,12 +55,6 @@ class ParseTests(unittest.TestCase):
         text = '$Buckets = @(\n  "extras"\n)\n$Fonts = $(\n  "Hack"\n)\n$Real = $(\n  "git"\n)\n'
         self.assertEqual(drift.parse_sections(text), {"Real": ["git"]})
 
-    def test_parse_array_reads_a_bash_array(self):
-        text = 'PIPX_PACKAGES=(\n    "git-fame"\n    "fava"  # comment\n)\n'
-        self.assertEqual(drift.parse_array(text, "PIPX_PACKAGES"), ["git-fame", "fava"])
-
-    def test_parse_array_reads_a_powershell_block(self):
-        self.assertEqual(drift.parse_array('$Packages = @(\n  "wheel"\n)\n', "$Packages"), ["wheel"])
 
 
 class MainTests(unittest.TestCase):
@@ -88,15 +80,13 @@ class MainTests(unittest.TestCase):
         self.assertIn("winget", err)
         self.assertIn("scoop", err)
 
-    def test_each_of_the_six_sources_is_guarded(self):
+    def test_each_of_the_four_sources_is_guarded(self):
         # Dropping any entry from the guard in main() must fail a test.
         blanks = {
             "mac/Brewfile formulae": {"mac_Brewfile": 'cask "some-app"\n'},
             "win/apps/scoop.ps1 packages": {"scoop": ""},
             "win/apps/winget.ps1 $WingetApps": {"winget": ""},
             "win/setup.ps1 bootstrap tools": {"win_setup_ps1": "# no bootstrap loop\n"},
-            "mac/apps/pip.sh PIPX_PACKAGES": {"mac_apps_pip_sh": "PIPX_PACKAGES=(\n)\n"},
-            "win/apps/pip.ps1 $Packages": {"win_apps_pip_ps1": "$Packages = @(\n)\n"},
         }
         for label, blank in blanks.items():
             with self.subTest(source=label), tempfile.TemporaryDirectory() as root:

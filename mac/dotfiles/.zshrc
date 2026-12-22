@@ -25,6 +25,9 @@ elif [[ -f /usr/local/bin/brew ]]; then
     eval "$(/usr/local/bin/brew shellenv)"
 fi
 
+# uv tool install puts executables here. Appended, so Homebrew commands win a name clash.
+path+=(~/.local/bin)
+
 # Cache brew prefix (set by brew shellenv above)
 _brew_prefix="${HOMEBREW_PREFIX:-}"
 

@@ -1,7 +1,12 @@
 # Check for admin privileges at start
 [bool]$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-if ($isAdmin) {
+# SETUP_SKIP_INSTALLS=1 skips Scoop, its apps, WinGet, uv tools and Python. CI uses it to test the
+# linking steps. Admin is refused only because Scoop refuses it, so a run without installs may be
+# elevated, which GitHub's Windows runners always are.
+$skipInstalls = $env:SETUP_SKIP_INSTALLS -eq '1'
+
+if ($isAdmin -and -not $skipInstalls) {
     Write-Host "Please run this script in non-admin" -ForegroundColor Yellow
     exit 1
 }
@@ -35,25 +40,29 @@ Function New-SoftLink {
             throw "Source path does not exist: $Source"
         }
 
-        # Check if Dev Mode is enabled
-        $devMode = $false
+        # Developer Mode or an elevated token can create symlinks without gsudo
+        $canLinkDirectly = $isAdmin
         try {
             $regKey = Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" -Name "AllowDevelopmentWithoutDevLicense" -ErrorAction SilentlyContinue
             if ($regKey -and $regKey.AllowDevelopmentWithoutDevLicense -eq 1) {
-                $devMode = $true
+                $canLinkDirectly = $true
             }
         } catch {
             # Key is absent on systems that never enabled Developer Mode
+        }
+        # A SETUP_SKIP_INSTALLS=1 run on a fresh machine has not installed gsudo
+        if (-not $canLinkDirectly -and -not [SetupHelper]::TestCommand('gsudo')) {
+            throw "Creating $Target needs Developer Mode, an elevated shell, or gsudo. Enable Developer Mode or run a full setup first."
         }
 
         # Test-Path is false for a dangling symlink, which would then make mklink fail
         $item = Get-Item -LiteralPath $Target -Force -ErrorAction SilentlyContinue
         if ($item) {
             if ($item.LinkType -eq 'SymbolicLink') {
-                if ($devMode) { Remove-Item -LiteralPath $Target -Force } else { gsudo Remove-Item -LiteralPath $Target -Force }
+                if ($canLinkDirectly) { Remove-Item -LiteralPath $Target -Force } else { gsudo Remove-Item -LiteralPath $Target -Force }
             } else {
                 $backupPath = "$Target.backup_$(Get-Date -f yyyyMMdd_HHmmss)"
-                if ($devMode) { Rename-Item -LiteralPath $Target -NewName (Split-Path $backupPath -Leaf) -Force } else { gsudo Rename-Item -LiteralPath $Target -NewName (Split-Path $backupPath -Leaf) -Force }
+                if ($canLinkDirectly) { Rename-Item -LiteralPath $Target -NewName (Split-Path $backupPath -Leaf) -Force } else { gsudo Rename-Item -LiteralPath $Target -NewName (Split-Path $backupPath -Leaf) -Force }
                 Write-Host "Backed up existing file to $backupPath" -ForegroundColor Yellow
             }
         }
@@ -66,7 +75,7 @@ Function New-SoftLink {
         $isDir = Test-Path -PathType Container $Source
         $mklinkArgs = if ($isDir) { "mklink /D `"$Target`" `"$Source`"" } else { "mklink `"$Target`" `"$Source`"" }
         # Keep mklink's own message so a failure says why
-        if ($devMode) {
+        if ($canLinkDirectly) {
             $mklinkOutput = cmd.exe /c "$mklinkArgs 2>&1"
         } else {
             $mklinkOutput = gsudo cmd.exe /c "$mklinkArgs 2>&1"
@@ -107,45 +116,60 @@ try {
 
     [SetupHelper]::WriteInfo("Starting Windows Setup Script v1.0")
 
-    # Install package managers
-    Install-ToolIfMissing -Name "scoop" -InstallScript {
-        Invoke-RestMethod get.scoop.sh | Invoke-Expression
+    # Each Install-Packages call appends its summary here, so the end of setup can report failures
+    $InstallSummaries = @()
 
-        # Configure scoop
-        $scoopConfig = @{
-            'show_update_log' = $false
-            'aria2-enabled' = $true
-            'aria2-split' = 32
-            'aria2-max-connection-per-server' = 16
-            'aria2-min-split-size' = '1M'
-            'aria2-warning-enabled' = $false
-            'aria2-options' = '-q'
+    if ($skipInstalls) {
+        Write-Host "SETUP_SKIP_INSTALLS=1: skipping Scoop, WinGet, uv tools and Python installs." -ForegroundColor Yellow
+    } else {
+        # Any other value would silently run the full install, so say so
+        if ($env:SETUP_SKIP_INSTALLS) {
+            Write-Host "SETUP_SKIP_INSTALLS=$env:SETUP_SKIP_INSTALLS is ignored. Set it to 1 to skip installs." -ForegroundColor Yellow
         }
 
-        foreach ($key in $scoopConfig.Keys) {
-            scoop config $key $scoopConfig[$key]
+        # Install package managers
+        Install-ToolIfMissing -Name "scoop" -InstallScript {
+            Invoke-RestMethod get.scoop.sh | Invoke-Expression
+
+            # Configure scoop
+            $scoopConfig = @{
+                'show_update_log' = $false
+                'aria2-enabled' = $true
+                'aria2-split' = 32
+                'aria2-max-connection-per-server' = 16
+                'aria2-min-split-size' = '1M'
+                'aria2-warning-enabled' = $false
+                'aria2-options' = '-q'
+            }
+
+            foreach ($key in $scoopConfig.Keys) {
+                scoop config $key $scoopConfig[$key]
+            }
         }
-    }
 
-    # Scoop's own dependencies, ensured separately so a partial setup self-heals
-    foreach ($tool in @('aria2', 'gsudo', 'git')) {
-        Install-ToolIfMissing -Name $tool -InstallScript ([scriptblock]::Create("scoop install $tool"))
-    }
+        # Scoop's own dependencies, ensured separately so a partial setup self-heals
+        foreach ($tool in @('aria2', 'gsudo', 'git')) {
+            Install-ToolIfMissing -Name $tool -InstallScript ([scriptblock]::Create("scoop install $tool"))
+        }
 
-    # Configure gsudo
-    gsudo config LogLevel "Error" | Out-Null
-    gsudo config CacheMode Auto
+        # Configure gsudo. The cache mode is a persistent setting, so finally restores it even when setup fails.
+        $gsudoConfigChanged = $true
+        gsudo config LogLevel "Error" | Out-Null
+        gsudo config CacheMode Auto
 
-    # Install applications and configure system
-    . $PSScriptRoot\apps\scoop.ps1
-    [SetupHelper]::SyncEnvVariables()
-    . $PSScriptRoot\apps\winget.ps1
-    . $PSScriptRoot\apps\pip.ps1
+        # Install applications and configure system
+        . $PSScriptRoot\apps\scoop.ps1
+        [SetupHelper]::SyncEnvVariables()
+        . $PSScriptRoot\apps\winget.ps1
 
-    # One Python for every uv project: install 3.14 and make it the global default
-    if (Get-Command uv -ErrorAction SilentlyContinue) {
-        uv python install 3.14 --default
-        uv python pin --global 3.14
+        # One Python for every uv project: install 3.14 and make it the global default
+        if (Get-Command uv -ErrorAction SilentlyContinue) {
+            uv python install 3.14 --default
+            uv python pin --global 3.14
+        }
+
+        # Python CLI tools, after the Python they run on
+        . $PSScriptRoot\apps\uv-tools.ps1
     }
 
     # Setup VS Code if installed
@@ -204,18 +228,6 @@ try {
         Write-Host "profile.local.ps1 already exists at: $localProfilePath" -ForegroundColor Yellow
     }
 
-    # Create symbolic links for modules
-    $sourceModulesDir = Join-Path "$PSScriptRoot\dotfiles" "modules"
-    $modulesDir = Join-Path (Split-Path -Parent $PROFILE) "modules"
-    if (Test-Path $sourceModulesDir) {
-        if (-not (Test-Path $modulesDir)) {
-            New-Item -Path $modulesDir -ItemType Directory -Force | Out-Null
-        }
-        Get-ChildItem -Path $sourceModulesDir -Filter "*.psm1" | ForEach-Object {
-            New-SoftLink -Source $_.FullName -Target (Join-Path $modulesDir $_.Name)
-        }
-    }
-
     # WSL limits are machine specific, so copy the template once instead of linking it
     $wslConfigPath = Join-Path $Home ".wslconfig"
     $wslTemplatePath = Join-Path $PSScriptRoot "dotfiles\wslconfig.template"
@@ -267,11 +279,12 @@ try {
         }
     }
 
-    # Cleanup and finalize
-    gsudo config CacheMode Explicit
-    gsudo config LogLevel "Info" | Out-Null
-
-    [SetupHelper]::WriteInfo("Setup completed successfully!")
+    $failedPackages = ($InstallSummaries | Measure-Object -Property Failed -Sum).Sum
+    if ($failedPackages) {
+        [SetupHelper]::WriteInfo("Setup completed, but $failedPackages package(s) failed to install. See FAILED lines above.")
+    } else {
+        [SetupHelper]::WriteInfo("Setup completed successfully!")
+    }
     Write-Host "Tip: Run 'cheat' in PowerShell to view the terminal tools cheatsheet." -ForegroundColor Cyan
 }
 catch {
@@ -279,5 +292,10 @@ catch {
     exit 1
 }
 finally {
+    # gsudo may be missing when its install failed, and a second throw here would skip Stop-Transcript
+    if ($gsudoConfigChanged -and [SetupHelper]::TestCommand('gsudo')) {
+        gsudo config CacheMode Explicit
+        gsudo config LogLevel "Info" | Out-Null
+    }
     Stop-Transcript
 }

@@ -58,6 +58,16 @@ update_all() {
         echo -e "\n\033[32mUpdate Mac App Store apps...\033[0m"
         mas upgrade
     fi
+
+    if command -v uv &>/dev/null; then
+        echo -e "\n\033[32mUpdate uv tools...\033[0m"
+        uv tool upgrade --all
+    fi
+
+    if command -v code &>/dev/null; then
+        echo -e "\n\033[32mUpdate VS Code extensions...\033[0m"
+        code --update-extensions
+    fi
 }
 
 open_shell_history() {
