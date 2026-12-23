@@ -49,7 +49,6 @@ $CliTools = $(
   "jq"            # JSON processor
   "lazygit"       # git TUI
   "less"
-  "lsd"           # ls replacement
   "mise"          # runtime versions per project (node, python, java, ...)
   "nano"
   "neovim"        # Modern vim
@@ -60,7 +59,6 @@ $CliTools = $(
   "scoop-search"  # faster scoop search
   "sd"            # sed replacement
   "shellcheck"    # shell script linter (CI runs it too)
-  "tldr"          # man replacement
   "typst"         # typesetting compiler
   "universal-ctags"
   "vim"

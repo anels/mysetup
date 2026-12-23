@@ -56,8 +56,6 @@ function Update-All {
     scoop cache rm *
     # Write-Host "`nUpdate choco apps..." -ForegroundColor Green
     # cup all -y
-    Write-Host "`nUpdate tldr..." -ForegroundColor Green
-    tldr -u
   }
 
   # uv tools and VS Code extensions are per user, so they update unelevated

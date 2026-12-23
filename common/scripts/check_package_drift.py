@@ -35,7 +35,6 @@ REPO = Path(__file__).resolve().parents[2]
 ALIASES = {
     "sevenzip": "7zip",       # brew formula vs scoop package
     "python@3.14": "python314",
-    "tlrc": "tldr",
 }
 
 # Sections of the PowerShell scripts that hold package names.

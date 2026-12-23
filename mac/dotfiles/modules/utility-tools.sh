@@ -49,11 +49,6 @@ update_all() {
     brew upgrade
     brew cleanup
 
-    if command -v tldr &>/dev/null; then
-        echo -e "\n\033[32mUpdate tldr...\033[0m"
-        tldr --update
-    fi
-
     if command -v mas &>/dev/null; then
         echo -e "\n\033[32mUpdate Mac App Store apps...\033[0m"
         mas upgrade

@@ -136,14 +136,6 @@ glow                     # 交互式浏览本地 .md 文件
 cat file.md | glow -     # 从 stdin 渲染
 ```
 
-### tldr (man 替代)
-```
-tldr tar                 # 查看 tar 实用示例
-tldr git commit          # 支持子命令
-tldr -u                  # 更新本地缓存
-tldr -l                  # 列出所有可用页面
-```
-
 ---
 
 ## 系统工具
