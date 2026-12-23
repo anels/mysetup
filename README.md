@@ -50,7 +50,7 @@ A cross-platform (macOS and Windows) environment setup and configuration toolkit
 ## Key Features
 
 - **Unified Configuration**: DRY approach. VS Code settings, the VS Code extension list, and global `.gitconfig` alias features are shared across both environments via the `common/` folder.
-- **Declarative Packages**: macOS uses a `Brewfile` (Homebrew Bundle), while Windows uses Scoop and WinGet. Both install Python CLI tools with `uv tool`.
+- **Declarative Packages**: macOS uses a `Brewfile` (Homebrew Bundle), while Windows uses Scoop, WinGet and a few pinned GitHub releases. Both install Python CLI tools with `uv tool`.
 - **Safe Symlinks**: Automatic backup mechanism. If a target config file already exists, it is renamed with a timestamp backup (e.g., `settings.backup_20260326_120000`) before creating the symlink, preventing data loss.
 - **Windows Developer Mode Integration**: If Windows Developer Mode is enabled, symlinks are created seamlessly without triggering UAC / `gsudo` elevation prompts.
 - **Git Ownership Check**: Windows setup sets `safe.directory` to `*`, because files synced through OneDrive or written by elevated tools can look owned by another account and make git refuse to run. Narrow it to specific paths in `win/setup.ps1` if you prefer the stricter check.

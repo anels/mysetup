@@ -1,7 +1,7 @@
 # Check for admin privileges at start
 [bool]$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-# SETUP_SKIP_INSTALLS=1 skips Scoop, its apps, WinGet, uv tools and Python. CI uses it to test the
+# SETUP_SKIP_INSTALLS=1 skips Scoop, WinGet, GitHub apps, uv tools and Python. CI uses it to test the
 # linking steps. Admin is refused only because Scoop refuses it, so a run without installs may be
 # elevated, which GitHub's Windows runners always are.
 $skipInstalls = $env:SETUP_SKIP_INSTALLS -eq '1'
@@ -120,7 +120,7 @@ try {
     $InstallSummaries = @()
 
     if ($skipInstalls) {
-        Write-Host "SETUP_SKIP_INSTALLS=1: skipping Scoop, WinGet, uv tools and Python installs." -ForegroundColor Yellow
+        Write-Host "SETUP_SKIP_INSTALLS=1: skipping Scoop, WinGet, GitHub apps, uv tools and Python installs." -ForegroundColor Yellow
     } else {
         # Any other value would silently run the full install, so say so
         if ($env:SETUP_SKIP_INSTALLS) {
@@ -161,6 +161,7 @@ try {
         . $PSScriptRoot\apps\scoop.ps1
         [SetupHelper]::SyncEnvVariables()
         . $PSScriptRoot\apps\winget.ps1
+        . $PSScriptRoot\apps\github-apps.ps1
 
         # One Python for every uv project: install 3.14 and make it the global default
         if (Get-Command uv -ErrorAction SilentlyContinue) {

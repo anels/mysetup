@@ -52,6 +52,7 @@ $CliTools = $(
   "mise"          # runtime versions per project (node, python, java, ...)
   "nano"
   "neovim"        # Modern vim
+  "opencode"      # AI coding agent
   "poppler"       # PDF preview
   "procs"         # ps replacement
   "resvg"         # SVG preview
@@ -89,10 +90,8 @@ $DesktopApps = $(
   "crystaldiskinfo"
   "dismplusplus"
   "ditto"             # clipboard manager
-  "gitahead"
   "imageglass"
   "joplin"
-  "macast"
   "marktext"
   "musicbee"
   "nexusfont"
@@ -116,7 +115,6 @@ $DesktopApps = $(
   # "googlechrome"
   # "onefetch"
   # "potplayer"
-  # "powertoys"
   # "trafficmonitor"   # taskbar network/CPU monitor
   # "translucenttb"    # transparent taskbar
   # "twinkle-tray"
@@ -149,7 +147,6 @@ $DevTools = $(
   "kubectl"         # Kubernetes CLI
   "mremoteng"       # remote connection manager
   "openssl"         # crypto toolkit
-  "redis-tui"       # Redis TUI client
   "sbt"             # Scala build tool
   "sqlite"          # embedded database
   "terraform"       # Infrastructure as Code

@@ -3,4 +3,3 @@
 fava --with beanquery --with beangulp   # beancount plugins must live in fava's own environment
 git-fame
 git-playback   # https://github.com/jianli/git-playback
-toolong        # long log file viewer TUI (tl)
