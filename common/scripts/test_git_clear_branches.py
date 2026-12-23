@@ -60,6 +60,10 @@ fi
 exec "$REAL_GIT" "$@"
 """
 
+# Put the stubs first on PATH from inside bash. Git for Windows' bin/bash.exe, which Scoop's bash
+# shim starts, prepends its own folders to PATH, so the real git would hide a stub set earlier.
+RUN_WITH_STUBS = 'PATH="$(cd "$STUB_DIR" && pwd):$PATH" exec bash "$0"'
+
 
 def git(*args, cwd):
     subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
@@ -87,7 +91,7 @@ class ClearBranchesAccountTests(unittest.TestCase):
             HOME=str(self.home),
             XDG_CONFIG_HOME=str(self.home / ".config"),
             GIT_CONFIG_NOSYSTEM="1",
-            PATH=str(self.stub_dir) + os.pathsep + os.environ["PATH"],
+            STUB_DIR=str(self.stub_dir),
             REAL_GIT=shutil.which("git").replace("\\", "/"),
             STUB_LOG=str(self.log),
             STUB_CRED_LOG=str(self.cred_log),
@@ -123,7 +127,7 @@ class ClearBranchesAccountTests(unittest.TestCase):
 
     def run_script(self, cwd, accounts="", readable="", **extra):
         env = dict(self.env, STUB_ACCOUNTS=accounts, STUB_READABLE=readable, **extra)
-        result = subprocess.run(["bash", str(SCRIPT)], cwd=cwd, env=env, capture_output=True, text=True)
+        result = subprocess.run(["bash", "-c", RUN_WITH_STUBS, str(SCRIPT)], cwd=cwd, env=env, capture_output=True, text=True)
         return result, self.log.read_text(encoding="utf-8").splitlines()
 
     def creds(self):
